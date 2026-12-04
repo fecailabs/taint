@@ -44,6 +44,13 @@ func ExposedHeaderBodies(canary string) []string {
 	}
 }
 
+func HeadBodies() []string {
+	return []string{
+		`{"__proto__":{"head":true}}`,
+		`{"constructor":{"prototype":{"head":true}}}`,
+	}
+}
+
 func QueryVectors(property, value string) []string {
 	return []string{
 		"__proto__[" + property + "]=" + value,

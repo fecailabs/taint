@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Added the options/head gadget: polluting `Object.prototype.head` removes HEAD from the
+  OPTIONS Allow header, a fully blind confirmation.
+- Added a `-body` JSON template so pollution is merged into a real request shape, letting it
+  reach update-endpoint merge sinks that require their existing fields.
+- Added a form-encoded body pollution channel alongside the JSON and query-string channels.
+
 ## 0.2.0
 
 - Added the exposed-headers gadget: polluting `Object.prototype.exposedHeaders` adds an

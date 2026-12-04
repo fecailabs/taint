@@ -15,6 +15,7 @@ type Config struct {
 	Cookie      string
 	Status      int
 	Sink        string
+	Body        string
 	Aggressive  bool
 	Concurrency int
 	Timeout     int
@@ -44,6 +45,7 @@ func Parse(args []string) (*Config, error) {
 	set.StringVar(&config.Cookie, "b", "", "cookie header")
 	set.IntVar(&config.Status, "status", 510, "rare status code used by the status-override gadget")
 	set.StringVar(&config.Sink, "sink", "", "endpoint to pollute (default: the target itself)")
+	set.StringVar(&config.Body, "body", "", "JSON body template to merge the pollution into")
 	set.BoolVar(&config.Aggressive, "aggressive", false, "also run the disruptive status-override gadget")
 	set.IntVar(&config.Concurrency, "c", 20, "concurrent requests")
 	set.IntVar(&config.Timeout, "t", 10, "per-request timeout in seconds")
@@ -72,7 +74,7 @@ func Parse(args []string) (*Config, error) {
 
 func partition(args []string) ([]string, []string) {
 	valueFlags := map[string]bool{
-		"l": true, "H": true, "b": true, "status": true, "sink": true, "c": true,
+		"l": true, "H": true, "b": true, "status": true, "sink": true, "body": true, "c": true,
 		"t": true, "proxy": true, "a": true, "o": true,
 	}
 	var flagArgs []string

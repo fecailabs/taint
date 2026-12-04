@@ -23,6 +23,25 @@ func TestWidthClosingBrace(t *testing.T) {
 	}
 }
 
+func TestMergeProto(t *testing.T) {
+	out, ok := mergeProto(`{"name":"bob","role":"user"}`, `{"__proto__":{"status":510}}`)
+	if !ok {
+		t.Fatal("expected merge to succeed")
+	}
+	if !contains(out, `"name":"bob"`) || !contains(out, `"__proto__"`) || !contains(out, `"role":"user"`) {
+		t.Fatalf("merge lost template or payload: %s", out)
+	}
+}
+
+func contains(s, sub string) bool {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return true
+		}
+	}
+	return false
+}
+
 func TestJoin(t *testing.T) {
 	if join("https://h/a", "x=1") != "https://h/a?x=1" {
 		t.Fatal("expected ? separator")

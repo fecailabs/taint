@@ -12,7 +12,7 @@ import (
 	"github.com/fecailabs/taint/internal/scan"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 func main() {
 	config, err := cli.Parse(os.Args[1:])
@@ -46,6 +46,7 @@ func main() {
 	findings := scan.Run(client, config.URLs, scan.Options{
 		Status:      config.Status,
 		Sink:        config.Sink,
+		Body:        config.Body,
 		Aggressive:  config.Aggressive,
 		Concurrency: config.Concurrency,
 	})

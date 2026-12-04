@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"encoding/json"
 	"sort"
 	"strings"
 	"sync"
@@ -21,8 +22,38 @@ type Finding struct {
 type Options struct {
 	Status      int
 	Sink        string
+	Body        string
 	Aggressive  bool
 	Concurrency int
+}
+
+func pollute(client *httpx.Client, options Options, sink, protoBody string) (*httpx.Response, error) {
+	body := protoBody
+	if options.Body != "" {
+		if merged, ok := mergeProto(options.Body, protoBody); ok {
+			body = merged
+		}
+	}
+	return client.PostJSON(sink, body)
+}
+
+func mergeProto(template, protoBody string) (string, bool) {
+	var base map[string]interface{}
+	var inject map[string]interface{}
+	if json.Unmarshal([]byte(template), &base) != nil {
+		return "", false
+	}
+	if json.Unmarshal([]byte(protoBody), &inject) != nil {
+		return "", false
+	}
+	for key, value := range inject {
+		base[key] = value
+	}
+	encoded, err := json.Marshal(base)
+	if err != nil {
+		return "", false
+	}
+	return string(encoded), true
 }
 
 const warning = " (a positive means Object.prototype was polluted on the live target and persists until the process restarts)"
@@ -66,13 +97,16 @@ func inspect(client *httpx.Client, options Options, target string) (Finding, boo
 		return Finding{}, false
 	}
 
-	if finding, ok := exposedHeaders(client, sink, target, baseline); ok {
+	if finding, ok := exposedHeaders(client, options, sink, target, baseline); ok {
 		return finding, true
 	}
-	if finding, ok := jsonSpaces(client, sink, target, baseline); ok {
+	if finding, ok := jsonSpaces(client, options, sink, target, baseline); ok {
 		return finding, true
 	}
-	if finding, ok := reflected(client, sink, target, baseline); ok {
+	if finding, ok := optionsHead(client, options, sink, target); ok {
+		return finding, true
+	}
+	if finding, ok := reflected(client, options, sink, target, baseline); ok {
 		return finding, true
 	}
 	if options.Aggressive {
@@ -83,13 +117,13 @@ func inspect(client *httpx.Client, options Options, target string) (Finding, boo
 	return Finding{}, false
 }
 
-func exposedHeaders(client *httpx.Client, sink, target string, baseline *httpx.Response) (Finding, bool) {
+func exposedHeaders(client *httpx.Client, options Options, sink, target string, baseline *httpx.Response) (Finding, bool) {
 	if baseline.Header.Get("Access-Control-Expose-Headers") != "" {
 		return Finding{}, false
 	}
 	canary := payload.Canary()
 	for _, body := range payload.ExposedHeaderBodies(canary) {
-		if _, err := client.PostJSON(sink, body); err != nil {
+		if _, err := pollute(client, options, sink, body); err != nil {
 			continue
 		}
 		probe, err := client.Get(target)
@@ -107,12 +141,12 @@ func exposedHeaders(client *httpx.Client, sink, target string, baseline *httpx.R
 	return Finding{}, false
 }
 
-func jsonSpaces(client *httpx.Client, sink, target string, baseline *httpx.Response) (Finding, bool) {
+func jsonSpaces(client *httpx.Client, options Options, sink, target string, baseline *httpx.Response) (Finding, bool) {
 	if width(baseline.Body) == 7 {
 		return Finding{}, false
 	}
 	for _, body := range payload.SpacesBodies(7) {
-		if _, err := client.PostJSON(sink, body); err != nil {
+		if _, err := pollute(client, options, sink, body); err != nil {
 			continue
 		}
 		probe, err := client.Get(target)
@@ -120,7 +154,7 @@ func jsonSpaces(client *httpx.Client, sink, target string, baseline *httpx.Respo
 			continue
 		}
 		confidence := "medium"
-		if confirmSpaces(client, sink, target) {
+		if confirmSpaces(client, options, sink, target) {
 			confidence = "high"
 		}
 		return Finding{
@@ -132,9 +166,9 @@ func jsonSpaces(client *httpx.Client, sink, target string, baseline *httpx.Respo
 	return Finding{}, false
 }
 
-func confirmSpaces(client *httpx.Client, sink, target string) bool {
+func confirmSpaces(client *httpx.Client, options Options, sink, target string) bool {
 	for _, body := range payload.SpacesBodies(11) {
-		if _, err := client.PostJSON(sink, body); err != nil {
+		if _, err := pollute(client, options, sink, body); err != nil {
 			continue
 		}
 		probe, err := client.Get(target)
@@ -145,14 +179,38 @@ func confirmSpaces(client *httpx.Client, sink, target string) bool {
 	return false
 }
 
-func reflected(client *httpx.Client, sink, target string, baseline *httpx.Response) (Finding, bool) {
+func optionsHead(client *httpx.Client, options Options, sink, target string) (Finding, bool) {
+	baseline, err := client.Send("OPTIONS", target, "", "")
+	if err != nil || !strings.Contains(baseline.Header.Get("Allow"), "HEAD") {
+		return Finding{}, false
+	}
+	for _, body := range payload.HeadBodies() {
+		if _, pollErr := pollute(client, options, sink, body); pollErr != nil {
+			continue
+		}
+		probe, probeErr := client.Send("OPTIONS", target, "", "")
+		if probeErr != nil {
+			continue
+		}
+		if !strings.Contains(probe.Header.Get("Allow"), "HEAD") {
+			return Finding{
+				URL: target, Sink: sink, Gadget: "options-head", Payload: body,
+				Detail:     "polluting Object.prototype.head removed HEAD from the OPTIONS Allow header" + warning,
+				Confidence: "high",
+			}, true
+		}
+	}
+	return Finding{}, false
+}
+
+func reflected(client *httpx.Client, options Options, sink, target string, baseline *httpx.Response) (Finding, bool) {
 	property := payload.Canary()
 	value := payload.Canary()
 	if strings.Contains(baseline.Body, value) {
 		return Finding{}, false
 	}
 	for _, body := range payload.ReflectBodies(property, value) {
-		if _, err := client.PostJSON(sink, body); err != nil {
+		if _, err := pollute(client, options, sink, body); err != nil {
 			continue
 		}
 		probe, err := client.Get(target)
@@ -179,6 +237,21 @@ func reflected(client *httpx.Client, sink, target string, baseline *httpx.Respon
 			}, true
 		}
 	}
+	formProperty := payload.Canary()
+	formValue := payload.Canary()
+	for _, vector := range payload.QueryVectors(formProperty, formValue) {
+		if _, err := client.Send("POST", sink, vector, "application/x-www-form-urlencoded"); err != nil {
+			continue
+		}
+		probe, err := client.Get(target)
+		if err == nil && strings.Contains(probe.Body, formValue) {
+			return Finding{
+				URL: target, Sink: sink, Gadget: "reflected-property", Payload: vector,
+				Detail:     "a prototype property polluted through a form-encoded body surfaced in a later response" + warning,
+				Confidence: "medium",
+			}, true
+		}
+	}
 	return Finding{}, false
 }
 
@@ -187,8 +260,8 @@ func statusGadget(client *httpx.Client, options Options, sink, target string) (F
 	if err != nil {
 		return Finding{}, false
 	}
-	if confirmStatus(client, sink, target, options.Status, baseline.Status) &&
-		confirmStatus(client, sink, target, 418, baseline.Status) {
+	if confirmStatus(client, options, sink, target, options.Status, baseline.Status) &&
+		confirmStatus(client, options, sink, target, 418, baseline.Status) {
 		return Finding{
 			URL: target, Sink: sink, Gadget: "status-override",
 			Payload:    payload.StatusBodies(options.Status)[0],
@@ -199,12 +272,12 @@ func statusGadget(client *httpx.Client, options Options, sink, target string) (F
 	return Finding{}, false
 }
 
-func confirmStatus(client *httpx.Client, sink, target string, code, baseline int) bool {
+func confirmStatus(client *httpx.Client, options Options, sink, target string, code, baseline int) bool {
 	if code == baseline {
 		return false
 	}
 	for _, body := range payload.StatusBodies(code) {
-		if _, err := client.PostJSON(sink, body); err != nil {
+		if _, err := pollute(client, options, sink, body); err != nil {
 			continue
 		}
 		probe, err := client.Send("POST", target, "{", "application/json")
