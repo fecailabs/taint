@@ -14,6 +14,8 @@ type Config struct {
 	Headers     []string
 	Cookie      string
 	Status      int
+	Sink        string
+	Aggressive  bool
 	Concurrency int
 	Timeout     int
 	Insecure    bool
@@ -41,6 +43,8 @@ func Parse(args []string) (*Config, error) {
 	set.Var(headerList{&config.Headers}, "H", "custom header, repeatable")
 	set.StringVar(&config.Cookie, "b", "", "cookie header")
 	set.IntVar(&config.Status, "status", 510, "rare status code used by the status-override gadget")
+	set.StringVar(&config.Sink, "sink", "", "endpoint to pollute (default: the target itself)")
+	set.BoolVar(&config.Aggressive, "aggressive", false, "also run the disruptive status-override gadget")
 	set.IntVar(&config.Concurrency, "c", 20, "concurrent requests")
 	set.IntVar(&config.Timeout, "t", 10, "per-request timeout in seconds")
 	set.BoolVar(&config.Insecure, "k", false, "skip TLS certificate verification")
@@ -68,7 +72,7 @@ func Parse(args []string) (*Config, error) {
 
 func partition(args []string) ([]string, []string) {
 	valueFlags := map[string]bool{
-		"l": true, "H": true, "b": true, "status": true, "c": true,
+		"l": true, "H": true, "b": true, "status": true, "sink": true, "c": true,
 		"t": true, "proxy": true, "a": true, "o": true,
 	}
 	var flagArgs []string

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.2.0
+
+- Added the exposed-headers gadget: polluting `Object.prototype.exposedHeaders` adds an
+  `Access-Control-Expose-Headers` response header, a fully blind, non-breaking signal
+  confirmed by a unique canary.
+- Fixed the status-override gadget, which only fires on the error path: it now triggers an
+  error with a malformed body and confirms the changed status over two distinct codes. It is
+  disruptive, so it is gated behind `-aggressive` and runs last.
+- Non-breaking gadgets now run first and the json-spaces gadget uses a distinctive width
+  with a two-value confirmation, removing false positives on already-indented JSON.
+- Added sink/probe decoupling with `-sink`, so pollution can be delivered to an update
+  endpoint and observed on the target.
+- Wired the previously unused query-string pollution channel for Express query-parser sinks.
+- Every finding now states that a positive means global prototype state was altered and
+  persists until the process restarts.
+
 ## 0.1.0
 
 Initial release.

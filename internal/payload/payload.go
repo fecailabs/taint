@@ -29,10 +29,18 @@ func StatusBodies(code int) []string {
 	}
 }
 
-func SpacesBodies() []string {
+func SpacesBodies(width int) []string {
+	spaces := strconv.Itoa(width)
 	return []string{
-		`{"__proto__":{"json spaces":10}}`,
-		`{"constructor":{"prototype":{"json spaces":10}}}`,
+		`{"__proto__":{"json spaces":` + spaces + `}}`,
+		`{"constructor":{"prototype":{"json spaces":` + spaces + `}}}`,
+	}
+}
+
+func ExposedHeaderBodies(canary string) []string {
+	return []string{
+		`{"__proto__":{"exposedHeaders":["` + canary + `"]}}`,
+		`{"constructor":{"prototype":{"exposedHeaders":["` + canary + `"]}}}`,
 	}
 }
 

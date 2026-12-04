@@ -2,23 +2,32 @@ package scan
 
 import "testing"
 
-func TestIndented(t *testing.T) {
-	if !indented("{\n          \"a\": 1\n}") {
-		t.Fatal("expected indented to detect ten-space indentation")
+func TestWidthDetectsIndent(t *testing.T) {
+	if got := width("{\n       \"a\": 1\n}"); got != 7 {
+		t.Fatalf("want 7, got %d", got)
 	}
-	if indented("{\"a\":1}") {
-		t.Fatal("compact JSON should not be reported as indented")
+	if got := width("{\n  \"a\": 1\n}"); got != 2 {
+		t.Fatalf("want 2, got %d", got)
 	}
 }
 
-func TestLooksJSON(t *testing.T) {
-	if !looksJSON("  {\"a\":1}") {
-		t.Fatal("expected object to look like JSON")
+func TestWidthCompactIsZero(t *testing.T) {
+	if got := width("{\"a\":1}"); got != 0 {
+		t.Fatalf("want 0 for compact JSON, got %d", got)
 	}
-	if !looksJSON("[1,2]") {
-		t.Fatal("expected array to look like JSON")
+}
+
+func TestWidthClosingBrace(t *testing.T) {
+	if got := width("{\n          }"); got != 10 {
+		t.Fatalf("want 10 for an indented closing brace, got %d", got)
 	}
-	if looksJSON("<html></html>") {
-		t.Fatal("HTML should not look like JSON")
+}
+
+func TestJoin(t *testing.T) {
+	if join("https://h/a", "x=1") != "https://h/a?x=1" {
+		t.Fatal("expected ? separator")
+	}
+	if join("https://h/a?y=2", "x=1") != "https://h/a?y=2&x=1" {
+		t.Fatal("expected & separator")
 	}
 }

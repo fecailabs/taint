@@ -53,14 +53,14 @@ type Response struct {
 }
 
 func (c *Client) Get(target string) (*Response, error) {
-	return c.send("GET", target, "", "")
+	return c.Send("GET", target, "", "")
 }
 
 func (c *Client) PostJSON(target, body string) (*Response, error) {
-	return c.send("POST", target, body, "application/json")
+	return c.Send("POST", target, body, "application/json")
 }
 
-func (c *Client) send(method, target, body, contentType string) (*Response, error) {
+func (c *Client) Send(method, target, body, contentType string) (*Response, error) {
 	var reader io.Reader
 	if body != "" {
 		reader = strings.NewReader(body)

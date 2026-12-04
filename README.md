@@ -6,12 +6,16 @@ behaviour-change gadgets, so a finding reflects an observed change rather than a
 
 ## Features
 
-- **Status-override gadget**: pollutes `Object.prototype.status` with a rare code and
-  confirms a later response adopts it.
-- **JSON-spaces gadget**: pollutes the Express `json spaces` setting and confirms the JSON
-  response is reformatted with the injected indentation.
-- **Reflected-property gadget**: pollutes a unique prototype property and confirms it
-  surfaces in a later response.
+- **Exposed-headers gadget** (default, blind, non-breaking): pollutes
+  `Object.prototype.exposedHeaders` and confirms a new `Access-Control-Expose-Headers`
+  response header carrying a unique canary.
+- **JSON-spaces gadget** (default, non-breaking): pollutes the Express `json spaces` setting
+  to a distinctive indentation width and confirms it over two values.
+- **Reflected-property gadget** (default): pollutes a unique prototype property, over both a
+  JSON body and the query string, and confirms it surfaces in a later response.
+- **Status-override gadget** (`-aggressive` only): triggers an error path and confirms the
+  polluted status code over two values. It alters error handling process-wide, so it is
+  opt-in and runs last.
 - Both `__proto__` and `constructor.prototype` pollution shapes, sent as JSON bodies (and
   query vectors for reflected testing).
 - Severity reflects evidence strength: the status-override and json-spaces gadgets report
@@ -56,6 +60,8 @@ cat endpoints.txt | taint -json
 | `-H` | Custom header, repeatable |
 | `-b` | Cookie header |
 | `-status` | Rare status code used by the status-override gadget (default 510) |
+| `-sink` | Endpoint to pollute (default: the target itself) |
+| `-aggressive` | Also run the disruptive status-override gadget |
 | `-c` | Concurrent requests (default 20) |
 | `-t` | Per-request timeout in seconds (default 10) |
 | `-k` | Skip TLS certificate verification |
