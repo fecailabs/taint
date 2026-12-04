@@ -3,6 +3,7 @@ package scan
 import (
 	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -97,6 +98,9 @@ func inspect(client *httpx.Client, options Options, target string) (Finding, boo
 		return Finding{}, false
 	}
 
+	if finding, ok := authBypass(client, options, sink, target, baseline); ok {
+		return finding, true
+	}
 	if finding, ok := exposedHeaders(client, options, sink, target, baseline); ok {
 		return finding, true
 	}
@@ -115,6 +119,33 @@ func inspect(client *httpx.Client, options Options, target string) (Finding, boo
 		}
 	}
 	return Finding{}, false
+}
+
+func authBypass(client *httpx.Client, options Options, sink, target string, baseline *httpx.Response) (Finding, bool) {
+	if baseline.Status != 401 && baseline.Status != 403 {
+		return Finding{}, false
+	}
+	for _, body := range payload.AuthBodies() {
+		if _, err := pollute(client, options, sink, body); err != nil {
+			continue
+		}
+		probe, err := client.Get(target)
+		if err != nil {
+			continue
+		}
+		if probe.Status >= 200 && probe.Status < 300 {
+			return Finding{
+				URL: target, Sink: sink, Gadget: "auth-bypass", Payload: body,
+				Detail:     "polluting common gate properties flipped the response from " + itoa(baseline.Status) + " to " + itoa(probe.Status) + warning,
+				Confidence: "high",
+			}, true
+		}
+	}
+	return Finding{}, false
+}
+
+func itoa(n int) string {
+	return strconv.Itoa(n)
 }
 
 func exposedHeaders(client *httpx.Client, options Options, sink, target string, baseline *httpx.Response) (Finding, bool) {

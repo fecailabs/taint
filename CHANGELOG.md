@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1
+
+- Added an auth-bypass gadget: when the target returns 401/403, taint pollutes common gate
+  properties (admin, isAdmin, role, authenticated, loggedIn, ...) and reports if the status
+  flips to 2xx. This catches application-logic server-side prototype pollution (e.g. a route
+  gated on a boolean inherited from Object.prototype) that the framework gadgets miss.
+
+
 ## 0.3.0
 
 - Added the options/head gadget: polluting `Object.prototype.head` removes HEAD from the

